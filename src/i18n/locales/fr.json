@@ -555,6 +555,8 @@
     "customSttBaseUrlPlaceholder": "http://localhost:8000/v1",
     "customSttModel": "Modèle",
     "customSttModelPlaceholder": "Systran/faster-whisper-large-v3",
+    "groqSttModel": "Modèle vocal",
+    "groqSttModelDesc": "Groq applique un quota gratuit quotidien distinct à chaque modèle Whisper. Changez de modèle lorsqu’un modèle atteint sa limite.",
     "customSttApiKeyOptional": "Clé API (facultative)",
     "customSttSetupHint": "Démarrez d’abord votre serveur local de reconnaissance vocale compatible avec OpenAI, puis testez la connexion ici.",
     "localSttConfigured": "Configuration valide",

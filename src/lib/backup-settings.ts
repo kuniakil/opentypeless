@@ -1,6 +1,12 @@
 import { normalizeLanguageVariants, type LanguageVariants } from './languageVariants'
 import { safeBackupEndpoint } from './backup-settings-privacy'
-import { LLM_PROVIDERS, STT_PROVIDERS, TARGET_LANGUAGES, UI_LANGUAGES } from './constants'
+import {
+  GROQ_STT_MODELS,
+  LLM_PROVIDERS,
+  STT_PROVIDERS,
+  TARGET_LANGUAGES,
+  UI_LANGUAGES,
+} from './constants'
 import { bindingFromHotkey, hotkeyFromBinding } from '../stores/appStore'
 import { importCustomScenesJson } from './scenes/sceneImportExport'
 import {
@@ -27,6 +33,7 @@ type SafeScalarKey =
   | 'stt_custom_preset'
   | 'stt_custom_base_url'
   | 'stt_custom_model'
+  | 'stt_groq_model'
   | 'stt_volcengine_resource_id'
   | 'stt_aliyun_qwen_region'
   | 'llm_provider'
@@ -136,6 +143,7 @@ export function createBackupSettings(config: AppConfig): BackupSettings {
     stt_custom_preset: config.stt_custom_preset,
     stt_custom_base_url: safeBackupEndpoint(config.stt_custom_base_url),
     stt_custom_model: config.stt_custom_model,
+    stt_groq_model: config.stt_groq_model,
     stt_volcengine_resource_id: config.stt_volcengine_resource_id,
     stt_aliyun_qwen_region: config.stt_aliyun_qwen_region,
     llm_provider: config.llm_provider,
@@ -265,6 +273,7 @@ const SAFE_SCALAR_KEYS: readonly SafeScalarKey[] = [
   'stt_custom_preset',
   'stt_custom_base_url',
   'stt_custom_model',
+  'stt_groq_model',
   'stt_volcengine_resource_id',
   'stt_aliyun_qwen_region',
   'llm_provider',
@@ -321,6 +330,7 @@ const ENUM_VALUES: Partial<Record<SafeScalarKey, readonly string[]>> = {
   polish_style: ['minimal', 'clean', 'structured', 'professional', 'custom'],
   hotkey_mode: ['hold', 'toggle', 'auto'],
   stt_aliyun_qwen_region: ['china-mainland', 'international'],
+  stt_groq_model: GROQ_STT_MODELS.map((model) => model.value),
   paste_shortcut: ['ctrlV', 'ctrlShiftV', 'shiftInsert'],
   windows_sendinput_newline_mode: ['enter', 'shiftEnter', 'crlf'],
   polish_chinese_script: ['preserve', 'simplified', 'traditional'],

@@ -9,6 +9,9 @@ import {
   CUSTOM_WHISPER_PROVIDER,
   CUSTOM_STT_DEFAULTS,
   CUSTOM_STT_PRESETS,
+  GROQ_STT_DEFAULT_MODEL,
+  GROQ_STT_MODELS,
+  GROQ_WHISPER_PROVIDER,
   VOLCENGINE_STT_RESOURCES,
 } from '../../lib/constants'
 import {
@@ -60,6 +63,7 @@ export function SttPane({ grouped = false }: { grouped?: boolean }) {
     config.stt_custom_api_key,
     config.stt_custom_base_url,
     config.stt_custom_model,
+    config.stt_groq_model,
     config.stt_volcengine_resource_id,
     config.stt_aliyun_qwen_region,
   ])
@@ -89,6 +93,10 @@ export function SttPane({ grouped = false }: { grouped?: boolean }) {
   const isCloud = config.stt_provider === 'cloud'
   const isAppleSpeech = config.stt_provider === APPLE_SPEECH_PROVIDER
   const isCustomWhisper = config.stt_provider === CUSTOM_WHISPER_PROVIDER
+  const isGroqWhisper = config.stt_provider === GROQ_WHISPER_PROVIDER
+  const groqModel = GROQ_STT_MODELS.some((model) => model.value === config.stt_groq_model)
+    ? config.stt_groq_model
+    : GROQ_STT_DEFAULT_MODEL
   const isVolcengineDoubao = config.stt_provider === 'volcengine-doubao'
   const isAliyunQwen3 = config.stt_provider === 'aliyun-qwen3-asr'
   const officialEndpoints: Record<string, string> = {
@@ -211,6 +219,7 @@ export function SttPane({ grouped = false }: { grouped?: boolean }) {
           currentConfig.stt_custom_api_key,
           currentConfig.stt_custom_base_url,
           currentConfig.stt_custom_model,
+          currentConfig.stt_groq_model,
           currentConfig.stt_volcengine_resource_id,
           currentConfig.stt_aliyun_qwen_region,
         ]) === serviceIdentity
@@ -247,6 +256,16 @@ export function SttPane({ grouped = false }: { grouped?: boolean }) {
           undefined,
           undefined,
           config.stt_aliyun_qwen_region,
+        )
+      } else if (isGroqWhisper) {
+        ms = await benchSttConnection(
+          apiKeyDraft,
+          config.stt_provider,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          groqModel,
         )
       } else {
         ms = await benchSttConnection(apiKeyDraft, config.stt_provider)
@@ -490,6 +509,30 @@ export function SttPane({ grouped = false }: { grouped?: boolean }) {
           </p>
         )}
       </SettingsRow>
+
+      {isGroqWhisper && (
+        <SettingsRow
+          title={t('settings.groqSttModel')}
+          description={t('settings.groqSttModelDesc')}
+        >
+          <Select
+            aria-label={t('settings.groqSttModel')}
+            value={groqModel}
+            options={GROQ_STT_MODELS.map((model) => ({
+              value: model.value,
+              label: model.label,
+            }))}
+            onChange={(next) => {
+              updateConfig({
+                stt_groq_model: GROQ_STT_MODELS.some((model) => model.value === next)
+                  ? next
+                  : GROQ_STT_DEFAULT_MODEL,
+              })
+              resetTest()
+            }}
+          />
+        </SettingsRow>
+      )}
 
       {isAppleSpeech && (
         <SettingsRow

@@ -831,4 +831,19 @@ describe('createBackupSettings', () => {
       max_recording_seconds: 300,
     })
   })
+
+  it('round-trips the Groq model selection and rejects unknown models', () => {
+    const current = useAppStore.getInitialState().config
+    expect(current.stt_groq_model).toBe('whisper-large-v3-turbo')
+
+    const settings = createBackupSettings({ ...current, stt_groq_model: 'whisper-large-v3' })
+    expect(settings.stt_groq_model).toBe('whisper-large-v3')
+    expect(mergeBackupSettings(current, settings).stt_groq_model).toBe('whisper-large-v3')
+    expect(
+      mergeBackupSettings(current, { stt_groq_model: 'whisper-large-v3-turbo' }).stt_groq_model,
+    ).toBe('whisper-large-v3-turbo')
+    expect(mergeBackupSettings(current, { stt_groq_model: 'unknown-model' }).stt_groq_model).toBe(
+      current.stt_groq_model,
+    )
+  })
 })

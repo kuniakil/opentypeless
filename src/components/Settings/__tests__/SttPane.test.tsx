@@ -101,6 +101,7 @@ const mockAppStore = {
     stt_custom_preset: 'speaches',
     stt_custom_base_url: 'http://localhost:8000/v1',
     stt_custom_model: 'Systran/faster-whisper-large-v3',
+    stt_groq_model: 'whisper-large-v3-turbo',
     stt_volcengine_resource_id: 'volc.seedasr.sauc.duration',
     stt_aliyun_qwen_region: 'china-mainland' as 'china-mainland' | 'international',
     recording_limit_mode: 'auto' as 'auto' | 'custom',
@@ -319,6 +320,7 @@ describe('SttPane', () => {
       stt_custom_preset: 'speaches',
       stt_custom_base_url: 'http://localhost:8000/v1',
       stt_custom_model: 'Systran/faster-whisper-large-v3',
+      stt_groq_model: 'whisper-large-v3-turbo',
       stt_volcengine_resource_id: 'volc.seedasr.sauc.duration',
       stt_aliyun_qwen_region: 'china-mainland',
       recording_limit_mode: 'auto',
@@ -1156,6 +1158,54 @@ describe('SttPane', () => {
       render(<SttPane />)
       expect(screen.queryByText('234ms')).not.toBeInTheDocument()
       expect(screen.getByText('Connection failed')).toBeInTheDocument()
+    })
+  })
+
+  describe('Groq model selection', () => {
+    it('defaults to whisper-large-v3-turbo and updates config when switching', () => {
+      mockAppStore.config.stt_provider = 'groq-whisper'
+      render(<SttPane />)
+
+      const modelSelect = screen.getByRole('combobox', { name: 'settings.groqSttModel' })
+      expect(selectedValue(modelSelect)).toBe('whisper-large-v3-turbo')
+      expect(selectOptions(modelSelect).map((option) => option.value)).toEqual([
+        'whisper-large-v3-turbo',
+        'whisper-large-v3',
+      ])
+
+      chooseOption(modelSelect, 'whisper-large-v3')
+      expect(mockAppStore.updateConfig).toHaveBeenCalledWith({ stt_groq_model: 'whisper-large-v3' })
+    })
+
+    it('falls back to whisper-large-v3-turbo for an unknown stored model', () => {
+      mockAppStore.config.stt_provider = 'groq-whisper'
+      mockAppStore.config.stt_groq_model = 'unexpected-model'
+      render(<SttPane />)
+
+      const modelSelect = screen.getByRole('combobox', { name: 'settings.groqSttModel' })
+      expect(selectedValue(modelSelect)).toBe('whisper-large-v3-turbo')
+    })
+
+    it('sends the selected Groq model when testing the connection', async () => {
+      vi.mocked(tauri.benchSttConnection).mockResolvedValue(120)
+      mockAppStore.config.stt_provider = 'groq-whisper'
+      mockAppStore.config.stt_groq_model = 'whisper-large-v3'
+      mockAppStore.config.stt_api_key = 'gsk-test'
+
+      render(<SttPane />)
+      fireEvent.click(screen.getByRole('button', { name: 'Test' }))
+
+      await waitFor(() => {
+        expect(tauri.benchSttConnection).toHaveBeenCalledWith(
+          'gsk-test',
+          'groq-whisper',
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          'whisper-large-v3',
+        )
+      })
     })
   })
 

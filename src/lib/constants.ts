@@ -89,6 +89,13 @@ export function isActiveCloudPlan(plan: string): plan is (typeof ACTIVE_CLOUD_PL
 
 export const CUSTOM_WHISPER_PROVIDER = 'custom-whisper' as const
 export const APPLE_SPEECH_PROVIDER = 'apple-speech' as const
+export const GROQ_WHISPER_PROVIDER = 'groq-whisper' as const
+export const GROQ_STT_DEFAULT_MODEL = 'whisper-large-v3-turbo' as const
+// Groq applies a separate free-tier daily quota to each Whisper model.
+export const GROQ_STT_MODELS = [
+  { value: 'whisper-large-v3-turbo', label: 'whisper-large-v3-turbo' },
+  { value: 'whisper-large-v3', label: 'whisper-large-v3' },
+] as const
 
 export const CUSTOM_STT_DEFAULTS = {
   preset: 'speaches',

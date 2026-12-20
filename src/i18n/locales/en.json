@@ -553,6 +553,8 @@
     "customSttBaseUrlPlaceholder": "http://localhost:8000/v1",
     "customSttModel": "Model",
     "customSttModelPlaceholder": "Systran/faster-whisper-large-v3",
+    "groqSttModel": "Speech model",
+    "groqSttModelDesc": "Groq gives each Whisper model its own daily free quota. Switch models when one hits its rate limit.",
     "customSttApiKeyOptional": "API Key (optional)",
     "customSttSetupHint": "Start your local OpenAI-compatible STT server first, then test the connection here.",
     "localSttConfigured": "Configuration valid",
