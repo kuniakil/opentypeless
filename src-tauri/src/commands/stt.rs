@@ -173,6 +173,7 @@ fn resolve_whisper_test_config(
     provider: &str,
     custom_base_url: Option<String>,
     custom_model: Option<String>,
+    groq_model: Option<&str>,
 ) -> Result<stt::whisper_compat::WhisperCompatConfig, String> {
     if provider == stt::config::CUSTOM_WHISPER_PROVIDER {
         return stt::config::build_custom_whisper_config(
@@ -181,7 +182,7 @@ fn resolve_whisper_test_config(
         );
     }
 
-    stt::config::build_known_whisper_config(provider)
+    stt::config::build_known_whisper_config_with_model(provider, groq_model)
         .ok_or_else(|| format!("Unknown STT provider: {}", provider))
 }
 
@@ -216,8 +217,9 @@ fn build_remote_stt_diagnostics(
     provider: &str,
     api_key: &str,
     provider_region: Option<&str>,
+    groq_model: Option<&str>,
 ) -> SttProviderDiagnostics {
-    let whisper_config = stt::config::build_known_whisper_config(provider);
+    let whisper_config = stt::config::build_known_whisper_config_with_model(provider, groq_model);
     let (endpoint, model) = if let Some(cfg) = whisper_config {
         (Some(cfg.endpoint), Some(cfg.model))
     } else {
@@ -292,6 +294,7 @@ fn build_stt_provider_diagnostics(
     custom_base_url: Option<&str>,
     custom_model: Option<&str>,
     provider_region: Option<&str>,
+    groq_model: Option<&str>,
 ) -> SttProviderDiagnostics {
     match provider {
         "" => SttProviderDiagnostics {
@@ -356,10 +359,10 @@ fn build_stt_provider_diagnostics(
         | "assemblyai"
         | stt::volcengine::VOLCENGINE_DOUBAO_PROVIDER
         | stt::aliyun_qwen3_asr::ALIYUN_QWEN3_ASR_PROVIDER => {
-            build_remote_stt_diagnostics(provider, api_key, provider_region)
+            build_remote_stt_diagnostics(provider, api_key, provider_region, groq_model)
         }
         _ if stt::config::build_known_whisper_config(provider).is_some() => {
-            build_remote_stt_diagnostics(provider, api_key, provider_region)
+            build_remote_stt_diagnostics(provider, api_key, provider_region, groq_model)
         }
         _ => SttProviderDiagnostics {
             provider: provider.to_string(),
@@ -410,6 +413,7 @@ pub fn get_stt_provider_diagnostics<R: tauri::Runtime>(
     custom_base_url: Option<String>,
     custom_model: Option<String>,
     provider_region: Option<String>,
+    groq_model: Option<String>,
 ) -> Result<SttProviderDiagnostics, String> {
     ensure_stt_configuration_window(window.label())?;
     let resolved_api_key = if provider == "cloud" {
@@ -425,6 +429,7 @@ pub fn get_stt_provider_diagnostics<R: tauri::Runtime>(
         custom_base_url.as_deref(),
         custom_model.as_deref(),
         provider_region.as_deref(),
+        groq_model.as_deref(),
     ))
 }
 
@@ -439,6 +444,7 @@ pub async fn test_stt_connection<R: tauri::Runtime>(
     custom_model: Option<String>,
     volcengine_resource_id: Option<String>,
     provider_region: Option<String>,
+    groq_model: Option<String>,
     token_store: tauri::State<'_, SessionTokenStore>,
     client: tauri::State<'_, reqwest::Client>,
 ) -> Result<bool, String> {
@@ -524,7 +530,12 @@ pub async fn test_stt_connection<R: tauri::Runtime>(
         }
         "openai-whisper" => Ok(check_openai_whisper_model(&client, &api_key).await.is_ok()),
         _ => {
-            let cfg = resolve_whisper_test_config(&provider, custom_base_url, custom_model)?;
+            let cfg = resolve_whisper_test_config(
+                &provider,
+                custom_base_url,
+                custom_model,
+                groq_model.as_deref(),
+            )?;
 
             let silent_pcm = vec![0u8; 3200]; // 0.1s at 16kHz 16-bit mono
             let wav = stt::whisper_compat::WhisperCompatProvider::build_wav(&silent_pcm, 16000);
@@ -728,6 +739,7 @@ mod tests {
             stt::config::CUSTOM_WHISPER_PROVIDER,
             Some("http://localhost:8000/v1".to_string()),
             Some("Systran/faster-whisper-large-v3".to_string()),
+            None,
         )
         .unwrap();
         assert_eq!(
@@ -743,9 +755,40 @@ mod tests {
             stt::config::CUSTOM_WHISPER_PROVIDER,
             Some("http://localhost:8000/v1".to_string()),
             Some(" ".to_string()),
+            None,
         )
         .unwrap_err();
         assert!(err.contains("Model is required"));
+    }
+
+    #[test]
+    fn groq_test_config_and_diagnostics_honor_selected_model() {
+        let cfg = resolve_whisper_test_config(
+            stt::config::GROQ_WHISPER_PROVIDER,
+            None,
+            None,
+            Some("whisper-large-v3"),
+        )
+        .unwrap();
+        assert_eq!(cfg.model, "whisper-large-v3");
+        assert!(cfg.endpoint.contains("api.groq.com"));
+
+        let default_cfg =
+            resolve_whisper_test_config(stt::config::GROQ_WHISPER_PROVIDER, None, None, None)
+                .unwrap();
+        assert_eq!(default_cfg.model, "whisper-large-v3-turbo");
+
+        let diagnostics = build_stt_provider_diagnostics(
+            stt::config::GROQ_WHISPER_PROVIDER,
+            "synthetic-key",
+            None,
+            None,
+            None,
+            Some("whisper-large-v3"),
+        );
+        assert_eq!(diagnostics.kind, "byokRemote");
+        assert_eq!(diagnostics.model.as_deref(), Some("whisper-large-v3"));
+        assert!(diagnostics.ready);
     }
 
     #[test]
@@ -755,6 +798,7 @@ mod tests {
             "",
             Some("http://localhost:8000/v1"),
             Some("Systran/faster-whisper-large-v3"),
+            None,
             None,
         );
 
@@ -782,6 +826,7 @@ mod tests {
             Some(base_url),
             Some("whisper"),
             None,
+            None,
         );
         assert_eq!(
             diagnostics.endpoint.as_deref(),
@@ -804,6 +849,7 @@ mod tests {
             Some("file:///tmp/server"),
             Some(" "),
             None,
+            None,
         );
 
         assert_eq!(diagnostics.kind, "localCompatible");
@@ -814,7 +860,7 @@ mod tests {
 
     #[test]
     fn remote_stt_diagnostics_requires_api_key() {
-        let diagnostics = build_stt_provider_diagnostics("deepgram", "", None, None, None);
+        let diagnostics = build_stt_provider_diagnostics("deepgram", "", None, None, None, None);
 
         assert_eq!(diagnostics.kind, "byokRemote");
         assert!(diagnostics.requires_api_key);
@@ -831,6 +877,7 @@ mod tests {
             None,
             None,
             Some(stt::aliyun_qwen3_asr::ALIYUN_QWEN3_ASR_REGION_INTERNATIONAL),
+            None,
         );
 
         assert_eq!(diagnostics.kind, "byokRemote");
@@ -847,7 +894,8 @@ mod tests {
 
     #[test]
     fn apple_speech_diagnostics_are_platform_gated_builtin_local() {
-        let diagnostics = build_stt_provider_diagnostics("apple-speech", "", None, None, None);
+        let diagnostics =
+            build_stt_provider_diagnostics("apple-speech", "", None, None, None, None);
 
         assert_eq!(diagnostics.provider, "apple-speech");
         assert_eq!(diagnostics.kind, "builtinLocal");
@@ -945,6 +993,7 @@ pub async fn bench_stt_connection<R: tauri::Runtime>(
     custom_model: Option<String>,
     volcengine_resource_id: Option<String>,
     provider_region: Option<String>,
+    groq_model: Option<String>,
     token_store: tauri::State<'_, SessionTokenStore>,
     client: tauri::State<'_, reqwest::Client>,
 ) -> Result<u32, String> {
@@ -1046,7 +1095,12 @@ pub async fn bench_stt_connection<R: tauri::Runtime>(
             Ok(t0.elapsed().as_millis() as u32)
         }
         _ => {
-            let cfg = resolve_whisper_test_config(&provider, custom_base_url, custom_model)?;
+            let cfg = resolve_whisper_test_config(
+                &provider,
+                custom_base_url,
+                custom_model,
+                groq_model.as_deref(),
+            )?;
 
             let silent_pcm = vec![0u8; 3200]; // 0.1s at 16kHz 16-bit mono
             let wav = stt::whisper_compat::WhisperCompatProvider::build_wav(&silent_pcm, 16000);

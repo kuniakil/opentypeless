@@ -1703,8 +1703,12 @@ impl PipelineHandle {
         } else {
             None
         };
-        let mut provider =
-            stt::create_provider(provider_name, custom, Some(self.shared_client.clone()))?;
+        let mut provider = stt::create_provider(
+            provider_name,
+            custom,
+            Some(&config.stt_groq_model),
+            Some(self.shared_client.clone()),
+        )?;
         let stt_config = SttConfig {
             api_key: if provider_name == stt::config::APPLE_SPEECH_PROVIDER {
                 String::new()
@@ -2429,6 +2433,7 @@ impl PipelineHandle {
         let mut provider = match stt::create_provider(
             &config_data.stt_provider,
             custom_whisper_config,
+            Some(&config_data.stt_groq_model),
             Some(self.shared_client.clone()),
         ) {
             Ok(provider) => provider,

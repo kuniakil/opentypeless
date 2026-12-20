@@ -1901,6 +1901,7 @@ async fn start_reserved_ask_with_options(
         let mut provider = stt::create_provider(
             &config.stt_provider,
             custom_whisper_config,
+            Some(&config.stt_groq_model),
             Some(client.inner().clone()),
         )
         .map_err(|e| e.to_string())?;

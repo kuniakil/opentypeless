@@ -13,6 +13,23 @@ pub const CUSTOM_WHISPER_PRESET_SPEACHES: &str = "speaches";
 pub const CUSTOM_WHISPER_PRESET_CUSTOM: &str = "custom";
 pub const DEFAULT_CUSTOM_WHISPER_BASE_URL: &str = "http://localhost:8000/v1";
 pub const DEFAULT_CUSTOM_WHISPER_MODEL: &str = "Systran/faster-whisper-large-v3";
+pub const GROQ_WHISPER_PROVIDER: &str = "groq-whisper";
+pub const DEFAULT_GROQ_WHISPER_MODEL: &str = "whisper-large-v3-turbo";
+/// Selectable Groq Whisper models. Groq applies a separate free-tier daily
+/// quota to each model, so users can switch when one hits HTTP 429.
+pub const GROQ_WHISPER_MODELS: &[&str] = &["whisper-large-v3-turbo", "whisper-large-v3"];
+
+/// Normalizes the configured Groq Whisper model. Missing or unknown values
+/// fall back to the historical hardcoded default so existing settings keep
+/// working unchanged.
+pub fn normalize_groq_whisper_model(model: Option<&str>) -> String {
+    let trimmed = model.map(str::trim).unwrap_or_default();
+    if GROQ_WHISPER_MODELS.contains(&trimmed) {
+        trimmed.to_string()
+    } else {
+        DEFAULT_GROQ_WHISPER_MODEL.to_string()
+    }
+}
 
 /// Configuration for a Whisper-compatible STT provider.
 #[allow(clippy::doc_lazy_continuation)]
@@ -36,9 +53,9 @@ pub fn get_whisper_config(provider: &str) -> Option<SttProviderConfig> {
             model: "whisper-1",
             extra_fields: &[],
         }),
-        "groq-whisper" => Some(SttProviderConfig {
+        GROQ_WHISPER_PROVIDER => Some(SttProviderConfig {
             endpoint: "https://api.groq.com/openai/v1/audio/transcriptions",
-            model: "whisper-large-v3-turbo",
+            model: DEFAULT_GROQ_WHISPER_MODEL,
             extra_fields: &[],
         }),
         "siliconflow" => Some(SttProviderConfig {
@@ -97,11 +114,25 @@ pub fn build_custom_whisper_config(
 }
 
 pub fn build_known_whisper_config(provider: &str) -> Option<WhisperCompatConfig> {
+    build_known_whisper_config_with_model(provider, None)
+}
+
+/// Builds the Whisper-compatible config for a known provider, optionally
+/// overriding the model for providers that expose a model choice.
+pub fn build_known_whisper_config_with_model(
+    provider: &str,
+    model_override: Option<&str>,
+) -> Option<WhisperCompatConfig> {
     let cfg = get_whisper_config(provider)?;
+    let model = if provider == GROQ_WHISPER_PROVIDER {
+        normalize_groq_whisper_model(model_override.or(Some(cfg.model)))
+    } else {
+        cfg.model.to_string()
+    };
     Some(WhisperCompatConfig {
         provider_name: provider.to_string(),
         endpoint: cfg.endpoint.to_string(),
-        model: cfg.model.to_string(),
+        model,
         extra_fields: cfg
             .extra_fields
             .iter()
@@ -144,6 +175,46 @@ mod tests {
         assert!(cfg.endpoint.contains("api.groq.com"));
         assert_eq!(cfg.model, "whisper-large-v3-turbo");
         assert!(cfg.extra_fields.is_empty());
+    }
+
+    #[test]
+    fn groq_whisper_model_normalizes_missing_and_unknown_values_to_default() {
+        assert_eq!(normalize_groq_whisper_model(None), "whisper-large-v3-turbo");
+        assert_eq!(
+            normalize_groq_whisper_model(Some("")),
+            "whisper-large-v3-turbo"
+        );
+        assert_eq!(
+            normalize_groq_whisper_model(Some("unknown-model")),
+            "whisper-large-v3-turbo"
+        );
+        assert_eq!(
+            normalize_groq_whisper_model(Some(" whisper-large-v3 ")),
+            "whisper-large-v3"
+        );
+    }
+
+    #[test]
+    fn groq_whisper_config_uses_selected_model_and_keeps_endpoint() {
+        let turbo = build_known_whisper_config_with_model("groq-whisper", None).unwrap();
+        assert_eq!(turbo.model, "whisper-large-v3-turbo");
+        assert!(turbo.endpoint.contains("api.groq.com"));
+        assert!(turbo.api_key_required);
+
+        let large = build_known_whisper_config_with_model("groq-whisper", Some("whisper-large-v3"))
+            .unwrap();
+        assert_eq!(large.model, "whisper-large-v3");
+        assert_eq!(large.endpoint, turbo.endpoint);
+
+        let unknown =
+            build_known_whisper_config_with_model("groq-whisper", Some("made-up")).unwrap();
+        assert_eq!(unknown.model, "whisper-large-v3-turbo");
+    }
+
+    #[test]
+    fn model_override_does_not_change_other_known_providers() {
+        let cfg = build_known_whisper_config_with_model("openai-whisper", Some("other")).unwrap();
+        assert_eq!(cfg.model, "whisper-1");
     }
 
     #[test]

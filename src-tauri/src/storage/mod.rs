@@ -541,6 +541,8 @@ pub struct AppConfig {
     pub stt_custom_preset: String,
     pub stt_custom_base_url: String,
     pub stt_custom_model: String,
+    /// Groq Whisper model selection (`whisper-large-v3-turbo` / `whisper-large-v3`).
+    pub stt_groq_model: String,
     pub stt_volcengine_resource_id: String,
     pub stt_aliyun_qwen_region: String,
     pub llm_provider: String,
@@ -607,6 +609,7 @@ impl Default for AppConfig {
             stt_custom_preset: crate::stt::config::CUSTOM_WHISPER_PRESET_SPEACHES.to_string(),
             stt_custom_base_url: crate::stt::config::DEFAULT_CUSTOM_WHISPER_BASE_URL.to_string(),
             stt_custom_model: crate::stt::config::DEFAULT_CUSTOM_WHISPER_MODEL.to_string(),
+            stt_groq_model: crate::stt::config::DEFAULT_GROQ_WHISPER_MODEL.to_string(),
             stt_volcengine_resource_id: crate::stt::volcengine::VOLCENGINE_SEEDASR_RESOURCE_ID
                 .to_string(),
             stt_aliyun_qwen_region:
@@ -803,6 +806,8 @@ impl AppConfig {
             self.stt_aliyun_qwen_region =
                 crate::stt::aliyun_qwen3_asr::ALIYUN_QWEN3_ASR_REGION_CHINA_MAINLAND.to_string();
         }
+        self.stt_groq_model =
+            crate::stt::config::normalize_groq_whisper_model(Some(&self.stt_groq_model));
         self.polish_style = normalize_polish_style(&self.polish_style).to_string();
         self.polish_custom_prompt = sanitize_polish_custom_prompt(&self.polish_custom_prompt);
         self.polish_chinese_script = "preserve".to_string();
@@ -6975,8 +6980,26 @@ mod tests {
         assert!(migrated.microphone_device.is_empty());
         assert!(migrated.language_variants.is_empty());
         assert!(migrated.show_in_dock);
+        assert_eq!(migrated.stt_groq_model, "whisper-large-v3-turbo");
         let reopened = AppConfig::from_stored_value(serialized.clone()).unwrap();
         assert_eq!(serde_json::to_value(reopened).unwrap(), serialized);
+    }
+
+    #[test]
+    fn groq_model_selection_persists_and_invalid_values_fall_back() {
+        let selected = AppConfig::from_stored_value(serde_json::json!({
+            "stt_provider": "groq-whisper",
+            "stt_groq_model": "whisper-large-v3"
+        }))
+        .unwrap();
+        assert_eq!(selected.stt_groq_model, "whisper-large-v3");
+
+        let invalid = AppConfig::from_stored_value(serde_json::json!({
+            "stt_provider": "groq-whisper",
+            "stt_groq_model": "not-a-groq-model"
+        }))
+        .unwrap();
+        assert_eq!(invalid.stt_groq_model, "whisper-large-v3-turbo");
     }
 
     #[test]

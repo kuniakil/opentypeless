@@ -711,8 +711,12 @@ async fn run(
         None
     };
     let client = app.state::<reqwest::Client>().inner().clone();
-    let mut provider =
-        crate::stt::create_provider(&config.stt_provider, custom, Some(client.clone()))?;
+    let mut provider = crate::stt::create_provider(
+        &config.stt_provider,
+        custom,
+        Some(&config.stt_groq_model),
+        Some(client.clone()),
+    )?;
     let stt_config = crate::stt::SttConfig {
         api_key: stt_key,
         language: (config.stt_language != "multi").then(|| config.stt_language.clone()),

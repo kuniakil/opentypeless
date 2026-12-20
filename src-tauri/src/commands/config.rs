@@ -229,6 +229,7 @@ fn provider_connection_config_changed(
 ) -> bool {
     previous.stt_provider != next.stt_provider
         || previous.stt_custom_base_url != next.stt_custom_base_url
+        || previous.stt_groq_model != next.stt_groq_model
         || previous.llm_provider != next.llm_provider
         || previous.llm_base_url != next.llm_base_url
         || previous.polish_enabled != next.polish_enabled

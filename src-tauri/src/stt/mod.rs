@@ -74,6 +74,7 @@ pub trait SttProvider: Send + Sync {
 pub fn create_provider(
     provider_name: &str,
     custom_whisper_config: Option<WhisperCompatConfig>,
+    model_override: Option<&str>,
     client: Option<reqwest::Client>,
 ) -> Result<Box<dyn SttProvider>, AppError> {
     match provider_name {
@@ -110,7 +111,7 @@ pub fn create_provider(
         name => {
             // All Whisper-compatible providers share the same HTTP upload logic.
             // Config is centralised in config::build_known_whisper_config.
-            let wc = config::build_known_whisper_config(name)
+            let wc = config::build_known_whisper_config_with_model(name, model_override)
                 .ok_or_else(|| AppError::Config(format!("Unknown STT provider: {}", name)))?;
             Ok(match client {
                 Some(ref c) => Box::new(WhisperCompatProvider::with_client(wc, c.clone())),
@@ -143,14 +144,14 @@ mod tests {
             let custom = (identifier == "custom-whisper").then(|| {
                 config::build_custom_whisper_config("http://localhost:8000/v1", "whisper").unwrap()
             });
-            let provider = create_provider(identifier, custom, Some(client.clone())).unwrap();
+            let provider = create_provider(identifier, custom, None, Some(client.clone())).unwrap();
             assert_eq!(provider.name(), expected, "{identifier}");
         }
     }
 
     #[test]
     fn custom_whisper_requires_explicit_config() {
-        let result = create_provider(config::CUSTOM_WHISPER_PROVIDER, None, None);
+        let result = create_provider(config::CUSTOM_WHISPER_PROVIDER, None, None, None);
         assert!(result.is_err());
     }
 
@@ -162,31 +163,32 @@ mod tests {
         )
         .unwrap();
 
-        let provider = create_provider(config::CUSTOM_WHISPER_PROVIDER, Some(cfg), None).unwrap();
+        let provider =
+            create_provider(config::CUSTOM_WHISPER_PROVIDER, Some(cfg), None, None).unwrap();
         assert_eq!(provider.name(), config::CUSTOM_WHISPER_PROVIDER);
     }
 
     #[test]
     fn creates_volcengine_doubao_realtime_provider() {
-        let provider = create_provider("volcengine-doubao", None, None).unwrap();
+        let provider = create_provider("volcengine-doubao", None, None, None).unwrap();
         assert_eq!(provider.name(), "Volcengine Doubao Realtime ASR");
     }
 
     #[test]
     fn creates_aliyun_qwen3_realtime_provider() {
-        let provider = create_provider("aliyun-qwen3-asr", None, None).unwrap();
+        let provider = create_provider("aliyun-qwen3-asr", None, None, None).unwrap();
         assert_eq!(provider.name(), "Aliyun Qwen3 Realtime ASR");
     }
 
     #[test]
     fn creates_apple_speech_builtin_local_provider() {
-        let provider = create_provider("apple-speech", None, None).unwrap();
+        let provider = create_provider("apple-speech", None, None, None).unwrap();
         assert_eq!(provider.name(), "Apple Speech");
     }
 
     #[test]
     fn unknown_stt_provider_returns_error() {
-        let result = create_provider("not-a-provider", None, None);
+        let result = create_provider("not-a-provider", None, None, None);
         assert!(result.is_err());
     }
 }
