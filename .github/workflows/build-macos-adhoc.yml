@@ -52,17 +52,22 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          APP="src-tauri/target/aarch64-apple-darwin/release/bundle/macos/OpenTypeless.app"
           VERSION="$(node -p "require('./package.json').version")"
-          test -d "$APP"
-          codesign --verify --deep --strict --verbose=2 "$APP"
-          echo "Signature details:"
-          codesign -dv --verbose=2 "$APP" 2>&1 || true
           DMG="$(find src-tauri/target/aarch64-apple-darwin/release/bundle/dmg -maxdepth 1 -name '*.dmg' | head -n 1)"
           test -n "$DMG"
           OUT="OpenTypeless_${VERSION}_aarch64-adhoc.dmg"
           cp "$DMG" "$OUT"
           shasum -a 256 "$OUT" | tee "$OUT.sha256"
+          # tauri cleans the bundle/macos .app after packaging, so verify the
+          # app inside the DMG that will actually be published.
+          MOUNT="$(mktemp -d)"
+          hdiutil attach "$OUT" -mountpoint "$MOUNT" -nobrowse -readonly -quiet
+          trap 'hdiutil detach "$MOUNT" -quiet || true' EXIT
+          APP="$MOUNT/OpenTypeless.app"
+          test -d "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          echo "Signature details:"
+          codesign -dv --verbose=2 "$APP" 2>&1 || true
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "dmg=$OUT" >> "$GITHUB_OUTPUT"
 
